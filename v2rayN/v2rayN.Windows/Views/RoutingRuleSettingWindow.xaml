@@ -265,6 +265,9 @@
             </StackPanel>
         </Grid>
 
+        <TextBlock x:Name="txtRoutingDiagnostics" Margin="8,4" DockPanel.Dock="Top"
+                   Visibility="Collapsed" TextWrapping="Wrap" />
+
         <TabControl x:Name="tabAdvanced">
             <TabItem HorizontalAlignment="Left" Header="{x:Static resx:ResUI.menuRuleList}">
                 <DataGrid
@@ -335,6 +338,10 @@
                             Width="100"
                             Binding="{Binding RuleTypeName}"
                             Header="{x:Static resx:ResUI.TbRuleType}" />
+                        <DataGridTextColumn x:Name="routingHitsColumn" Width="115" Binding="{Binding HitCount}"
+                                            Header="{x:Static resx:ResUI.RoutingDiagnosticsHits}" Visibility="Collapsed" />
+                        <DataGridTextColumn x:Name="routingReasonColumn" Width="280" Binding="{Binding LastMatch}"
+                                            Header="{x:Static resx:ResUI.RoutingDiagnosticsReason}" Visibility="Collapsed" />
                         <DataGridTextColumn
                             Width="130"
                             Binding="{Binding OutboundTag}"

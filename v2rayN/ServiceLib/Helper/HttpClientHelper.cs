@@ -112,16 +112,18 @@ public class HttpClientHelper
         return new DualHandlerFallbackHandler(primaryHandler, fallbackHandler);
     }
 
-    public HttpMessageHandler CreateFallbackHandler(bool preferProxy, CookieContainer cookieContainer)
+    public HttpMessageHandler CreateFallbackHandler(bool preferProxy, CookieContainer cookieContainer, Action<bool>? onAttempt = null)
     {
         var primaryHandler = preferProxy ? CreateSocketsHttpHandler(true, cookieContainer) : CreateSocketsHttpHandler(false, cookieContainer);
         var fallbackHandler = preferProxy ? CreateSocketsHttpHandler(false, cookieContainer) : CreateSocketsHttpHandler(true, cookieContainer);
-        return new DualHandlerFallbackHandler(primaryHandler, fallbackHandler);
+        return new DualHandlerFallbackHandler(primaryHandler, fallbackHandler, preferProxy, onAttempt);
     }
 
     private class DualHandlerFallbackHandler(
         HttpMessageHandler primaryHandler,
-        HttpMessageHandler fallbackHandler)
+        HttpMessageHandler fallbackHandler,
+        bool preferProxy = false,
+        Action<bool>? onAttempt = null)
         : DelegatingHandler(primaryHandler)
     {
         private readonly HttpMessageInvoker _fallbackInvoker = new(fallbackHandler);
@@ -133,24 +135,27 @@ public class HttpClientHelper
         {
             var contentBytes = await BufferContentAsync(request, cancellationToken);
 
+            onAttempt?.Invoke(preferProxy);
             try
             {
                 var response = await base.SendAsync(request, cancellationToken);
 
-                if (IsRetriableStatusCode(response.StatusCode))
+                if (!IsRetriableStatusCode(response.StatusCode))
                 {
-                    response.Dispose();
-                    ResetRequestContent(request, contentBytes);
-                    return await _fallbackInvoker.SendAsync(request, cancellationToken);
+                    return response;
                 }
 
-                return response;
+                response.Dispose();
             }
             catch (Exception ex) when (IsNetworkOrTimeoutException(ex) && !cancellationToken.IsCancellationRequested)
             {
-                ResetRequestContent(request, contentBytes);
-                return await _fallbackInvoker.SendAsync(request, cancellationToken);
+                // Try the alternate route after failures from the primary handler.
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ResetRequestContent(request, contentBytes);
+            onAttempt?.Invoke(!preferProxy);
+            return await _fallbackInvoker.SendAsync(request, cancellationToken);
         }
 
         private static async Task<byte[]?> BufferContentAsync(HttpRequestMessage request, CancellationToken cancellationToken)

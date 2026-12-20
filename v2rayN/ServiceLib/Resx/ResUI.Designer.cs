@@ -133,6 +133,87 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Preset “{0}” is applied to Custom Xray before its traffic rules. Its own fallback routing is retained.
+        /// </summary>
+        public static string CustomRoutingApplied {
+            get {
+                return ResourceManager.GetString("CustomRoutingApplied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. Custom Xray must have a tagged SOCKS, HTTP, mixed or TUN inbound.
+        /// </summary>
+        public static string CustomRoutingNoInbound {
+            get {
+                return ResourceManager.GetString("CustomRoutingNoInbound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. Rule “{0}” needs an outbound or balancer for “{1}”.
+        /// </summary>
+        public static string CustomRoutingNoOutbound {
+            get {
+                return ResourceManager.GetString("CustomRoutingNoOutbound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. It has no enabled traffic rules for the Custom Xray inbounds.
+        /// </summary>
+        public static string CustomRoutingNoRules {
+            get {
+                return ResourceManager.GetString("CustomRoutingNoRules", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Apply routing preset to Custom Xray
+        /// </summary>
+        public static string CustomRoutingSetting {
+            get {
+                return ResourceManager.GetString("CustomRoutingSetting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Applies traffic rules to compatible Custom Xray profiles when starting the core. Original profile files stay intact.
+        /// </summary>
+        public static string CustomRoutingSettingTip {
+            get {
+                return ResourceManager.GetString("CustomRoutingSettingTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. This option supports Custom Xray JSON profiles.
+        /// </summary>
+        public static string CustomRoutingUnsupported {
+            get {
+                return ResourceManager.GetString("CustomRoutingUnsupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. Xray could not validate the combined configuration. The profile uses its own rules.
+        /// </summary>
+        public static string CustomRoutingValidationFailed {
+            get {
+                return ResourceManager.GetString("CustomRoutingValidationFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Preset not applied. Xray could not load category {0} from {1}.
+        /// </summary>
+        public static string CustomRoutingValidationGeodata {
+            get {
+                return ResourceManager.GetString("CustomRoutingValidationGeodata", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   查找类似 Note that custom configuration relies entirely on your own configuration and does not work with all settings. If you want to use the system proxy, please modify the listening port manually. 的本地化字符串。
         /// </summary>
         public static string CustomServerTips {
@@ -2932,6 +3013,69 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Matches since core startup. The last decision shows the route and conditions reported or applied by the core.
+        /// </summary>
+        public static string RoutingDiagnosticsActive {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsActive", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The main core uses routing from the profile's own configuration. This preset does not change those rules.
+        /// </summary>
+        public static string RoutingDiagnosticsCustom {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsCustom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Matches
+        /// </summary>
+        public static string RoutingDiagnosticsHits {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsHits", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last decision
+        /// </summary>
+        public static string RoutingDiagnosticsReason {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsReason", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Routing rule diagnostics
+        /// </summary>
+        public static string RoutingDiagnosticsSetting {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsSetting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Collect matches in memory for generated Xray and sing-box configs. Detailed core logs are redirected to the app while enabled.
+        /// </summary>
+        public static string RoutingDiagnosticsSettingTip {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsSettingTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No diagnostic data from the running core for this preset. Apply the preset to a supported profile.
+        /// </summary>
+        public static string RoutingDiagnosticsUnavailable {
+            get {
+                return ResourceManager.GetString("RoutingDiagnosticsUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   查找类似 Invalid HTTP headers. Use a JSON object with unique header names and string values. Header names and values must not contain line breaks. 的本地化字符串。
         /// </summary>
         public static string SubRequestHeadersInvalid {
@@ -2949,6 +3093,60 @@ namespace ServiceLib.Resx {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Subscription update canceled.
+        /// </summary>
+        public static string SubscriptionUpdateCanceled {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateCanceled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading subscription directly….
+        /// </summary>
+        public static string SubscriptionUpdateDirect {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateDirect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} · {1:0.0} s.
+        /// </summary>
+        public static string SubscriptionUpdateDuration {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateDuration", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No subscriptions updated.
+        /// </summary>
+        public static string SubscriptionUpdateFailed {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading subscription through proxy….
+        /// </summary>
+        public static string SubscriptionUpdateProxy {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateProxy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Retrying download directly….
+        /// </summary>
+        public static string SubscriptionUpdateRetry {
+            get {
+                return ResourceManager.GetString("SubscriptionUpdateRetry", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   查找类似 For group please leave blank here 的本地化字符串。
         /// </summary>

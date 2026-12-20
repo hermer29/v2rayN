@@ -63,6 +63,8 @@ public class GUIItem
 {
     public bool AutoRun { get; set; }
     public bool EnableStatistics { get; set; }
+    public bool EnableRoutingDiagnostics { get; set; }
+    public bool ApplyRoutingPresetToCustom { get; set; }
     public bool DisplayRealTimeSpeed { get; set; }
     public bool KeepOlderDedupl { get; set; }
 

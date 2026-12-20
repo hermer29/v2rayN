@@ -19,6 +19,10 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial RulesItemModel SelectedSource { get; set; }
 
+    public bool ShowRoutingDiagnostics => _config.GuiItem.EnableRoutingDiagnostics;
+    [Reactive] public partial bool ShowRoutingStatus { get; set; }
+    [Reactive] public partial string RoutingDiagnosticsStatus { get; set; }
+
     /// <summary>
     /// Outbound used for traffic that matches no rule. Empty means the proxy outbound.
     /// </summary>
@@ -126,6 +130,46 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
             models.Add(it);
         }
         RulesItems.ReplaceRange(models);
+        RefreshRoutingDiagnostics();
+    }
+
+    public async Task WatchRoutingDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                RefreshRoutingDiagnostics();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void RefreshRoutingDiagnostics()
+    {
+        var core = CoreManager.Instance;
+        var customMessage = core.CustomRoutingStatus;
+        ShowRoutingStatus = ShowRoutingDiagnostics || customMessage is not null;
+        if (!ShowRoutingDiagnostics)
+        {
+            RoutingDiagnosticsStatus = customMessage ?? string.Empty;
+            return;
+        }
+
+        var sessions = core.GetRoutingDiagnostics(SelectedRouting.Id);
+        RoutingDiagnosticsStatus = sessions.Length == 0
+            ? customMessage ?? ResUI.RoutingDiagnosticsUnavailable
+            : customMessage is null ? ResUI.RoutingDiagnosticsActive : $"{customMessage} {ResUI.RoutingDiagnosticsActive}";
+
+        foreach (var rule in RulesItems)
+        {
+            var matches = sessions.Select(session => session.GetHit(rule.Id)).OfType<RoutingRuleHit>().ToArray();
+            var latest = matches.MaxBy(match => match.Timestamp);
+            rule.SetDiagnostics(matches.Length == 0 ? null : matches.Sum(match => match.Count), latest?.Reason);
+        }
     }
 
     public async Task RuleEditAsync(bool blNew)

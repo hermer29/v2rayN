@@ -44,6 +44,30 @@ public class SubscriptionHandler
 
     private async Task<bool> UpdateProcessCore(List<string>? subIds, CancellationToken cancellationToken)
     {
+        var id = Guid.NewGuid();
+        var started = Stopwatch.GetTimestamp();
+        var success = false;
+        try
+        {
+            ReportProgress(ResUI.MsgUpdateSubscriptionStart);
+            success = await UpdateSubscriptions(subIds, ReportProgress, cancellationToken);
+            return success;
+        }
+        finally
+        {
+            var elapsed = Stopwatch.GetElapsedTime(started).TotalSeconds;
+            var outcome = cancellationToken.IsCancellationRequested
+                ? ResUI.SubscriptionUpdateCanceled
+                : success ? ResUI.MsgUpdateSubscriptionEnd : ResUI.SubscriptionUpdateFailed;
+            AppEvents.SubscriptionUpdateChanged.Publish(new(id, string.Format(ResUI.SubscriptionUpdateDuration, outcome, elapsed), false));
+        }
+
+        void ReportProgress(string message)
+            => AppEvents.SubscriptionUpdateChanged.Publish(new(id, message, true));
+    }
+
+    private async Task<bool> UpdateSubscriptions(List<string>? subIds, Action<string> reportProgress, CancellationToken cancellationToken)
+    {
         await _updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
         var subItem = await ConfigDbQuery.SubscriptionSubItems();
         subIds = subIds?.Where(id => id.IsNotEmpty()).Distinct().ToList() ?? [];
@@ -96,13 +120,18 @@ public class SubscriptionHandler
                     continue;
                 }
 
-                using var processor = new SubscriptionHandlerProcessor(this, item);
+                void ReportSubscriptionProgress(string message) => reportProgress($"{item.Remarks} · {message}");
+                using var processor = new SubscriptionHandlerProcessor(this, item, ReportSubscriptionProgress);
                 await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartGettingSubscriptions}");
 
                 // Get all subscription content (main subscription + additional subscriptions)
                 var result = await processor.DownloadAllSubscriptions(cancellationToken);
 
                 // Process download result
+                if (result.IsNotEmpty())
+                {
+                    ReportSubscriptionProgress(ResUI.MsgStartParsingSubscription);
+                }
                 if (await ProcessDownloadResult(item, result, hashCode, cancellationToken))
                 {
                     successCount++;
@@ -242,11 +271,13 @@ public class SubscriptionHandler
         private readonly DownloadService[] _downloadServices;
         private readonly SubscriptionHandler _handler;
         private readonly SubItem _item;
+        private readonly Action<string> _reportProgress;
 
-        public SubscriptionHandlerProcessor(SubscriptionHandler handler, SubItem item)
+        public SubscriptionHandlerProcessor(SubscriptionHandler handler, SubItem item, Action<string> reportProgress)
         {
             _handler = handler;
             _item = item;
+            _reportProgress = reportProgress;
             _downloadServices = CreateDownloadHandler();
         }
 
@@ -279,7 +310,8 @@ public class SubscriptionHandler
             //        directDownloadService,
             //    proxyDownloadService,
             //    ];
-            var handler = HttpClientHelper.Instance.CreateFallbackHandler(_handler._blProxy, new());
+            var handler = HttpClientHelper.Instance.CreateFallbackHandler(_handler._blProxy, new(), useProxy =>
+                _reportProgress(useProxy ? ResUI.SubscriptionUpdateProxy : ResUI.SubscriptionUpdateDirect));
             var headersHandler = HttpRequestHeadersHelper.CreateHandler(handler, userAgent, "*/*", requestHeaders);
             return
             [
@@ -302,7 +334,8 @@ public class SubscriptionHandler
             //}
             foreach (var downloadService in _downloadServices)
             {
-                var result = await downloadService.TryDownloadString(url, cancellationToken);
+                var result = await downloadService.TryDownloadString(url, cancellationToken,
+                    () => _reportProgress(ResUI.SubscriptionUpdateRetry));
                 if (!result.IsNullOrEmpty())
                 {
                     return result;

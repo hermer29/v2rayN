@@ -86,6 +86,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.menuReload).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlReloadEnabled, v => v.menuReload.IsEnabled).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlNewUpdate, v => v.btnNewUpdate.IsVisible).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.HasSubscriptionUpdateStatus, v => v.subscriptionUpdateStatus.IsVisible).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.IsSubscriptionUpdateRunning, v => v.subscriptionUpdateProgress.IsVisible).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.SubscriptionUpdateStatus, v => v.subscriptionUpdateText.Text).DisposeWith(disposables);
 
             this.OneWayBind(ViewModel, vm => vm.StatusBarViewModel, v => v.contentStatusBarView.Content).DisposeWith(disposables);
 

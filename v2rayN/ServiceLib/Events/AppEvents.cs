@@ -6,6 +6,7 @@ public static class AppEvents
     public static readonly EventChannel<bool> HasUpdateNotified = new();
 
     public static readonly EventChannel<ServerSpeedItem> DispatcherStatisticsRequested = new();
+    public static readonly EventChannel<SubscriptionUpdateProgress> SubscriptionUpdateChanged = new();
 
     public static readonly EventChannel<string> SendSnackMsgRequested = new();
     public static readonly EventChannel<string> SendMsgViewRequested = new();
@@ -15,3 +16,5 @@ public static class AppEvents
 
     public static readonly EventChannel<ESysProxyType> SysProxyChangeRequested = new();
 }
+
+public readonly record struct SubscriptionUpdateProgress(Guid Id, string Message, bool IsRunning);

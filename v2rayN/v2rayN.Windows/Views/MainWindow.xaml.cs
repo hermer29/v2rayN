@@ -80,6 +80,9 @@ public partial class MainWindow
             this.OneWayBind(ViewModel, vm => vm.BlReloadEnabled, v => v.menuReload.IsEnabled).DisposeWith(disposables);
 
             this.OneWayBind(ViewModel, vm => vm.BlNewUpdate, v => v.btnNewUpdate.Visibility).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.HasSubscriptionUpdateStatus, v => v.subscriptionUpdateStatus.Visibility).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.IsSubscriptionUpdateRunning, v => v.subscriptionUpdateProgress.Visibility).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.SubscriptionUpdateStatus, v => v.subscriptionUpdateText.Text).DisposeWith(disposables);
 
             _layoutBindingsDisposable.DisposeWith(disposables);
 

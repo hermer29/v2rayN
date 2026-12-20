@@ -6,6 +6,7 @@ namespace v2rayN.Desktop.Views;
 public partial class RoutingRuleSettingWindow : WindowBase<RoutingRuleSettingViewModel>
 {
     private bool _isDndRegistered = false;
+    private bool _diagnosticColumnsAdded;
 
     public RoutingRuleSettingWindow()
     {
@@ -28,6 +29,34 @@ public partial class RoutingRuleSettingWindow : WindowBase<RoutingRuleSettingVie
         {
             this.OneWayBind(ViewModel, vm => vm.RulesItems, v => v.lstRules.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstRules.SelectedItem).DisposeWith(disposables);
+
+            this.OneWayBind(ViewModel, vm => vm.ShowRoutingStatus, v => v.txtRoutingDiagnostics.IsVisible).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.RoutingDiagnosticsStatus, v => v.txtRoutingDiagnostics.Text).DisposeWith(disposables);
+            var diagnosticsLifetime = new CancellationDisposable();
+            diagnosticsLifetime.DisposeWith(disposables);
+            _ = ViewModel.WatchRoutingDiagnosticsAsync(diagnosticsLifetime.Token);
+
+            if (ViewModel.ShowRoutingDiagnostics)
+            {
+                if (!_diagnosticColumnsAdded)
+                {
+                    lstRules.Columns.Insert(3, new DataGridTextColumn
+                    {
+                        Header = ResUI.RoutingDiagnosticsHits,
+                        Binding = new Avalonia.Data.Binding(nameof(RulesItemModel.HitCount)),
+                        Width = new(115),
+                        IsReadOnly = true,
+                    });
+                    lstRules.Columns.Insert(4, new DataGridTextColumn
+                    {
+                        Header = ResUI.RoutingDiagnosticsReason,
+                        Binding = new Avalonia.Data.Binding(nameof(RulesItemModel.LastMatch)),
+                        Width = new(280),
+                        IsReadOnly = true,
+                    });
+                    _diagnosticColumnsAdded = true;
+                }
+            }
 
             this.Bind(ViewModel, vm => vm.SelectedRouting.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedRouting.DomainStrategy, v => v.cmbdomainStrategy.SelectedValue).DisposeWith(disposables);

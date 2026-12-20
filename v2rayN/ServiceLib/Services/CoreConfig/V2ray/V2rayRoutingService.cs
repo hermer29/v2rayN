@@ -60,7 +60,7 @@ public partial class CoreConfigV2rayService
                         }
 
                         var item2 = JsonUtils.Deserialize<RulesItem4Ray>(JsonUtils.Serialize(item));
-                        GenRoutingUserRule(item2);
+                        GenRoutingUserRule(item2, item.Id);
                     }
                 }
                 var balancerTagList = _coreConfig.routing.balancers
@@ -82,7 +82,7 @@ public partial class CoreConfigV2rayService
         }
     }
 
-    private void GenRoutingUserRule(RulesItem4Ray? userRule)
+    private void GenRoutingUserRule(RulesItem4Ray? userRule, string ruleId)
     {
         try
         {
@@ -91,54 +91,49 @@ public partial class CoreConfigV2rayService
                 return;
             }
             userRule.outboundTag = GenRoutingUserRuleOutbound(userRule.outboundTag ?? Global.ProxyTag);
-
-            userRule.port = userRule.port.NullIfEmpty();
-            userRule.network = userRule.network.NullIfEmpty();
-            userRule.domain = userRule.domain.NullIfEmpty();
-            userRule.ip = userRule.ip.NullIfEmpty();
-            userRule.protocol = userRule.protocol.NullIfEmpty();
-            userRule.inboundTag = userRule.inboundTag.NullIfEmpty();
-            userRule.process = userRule.process.NullIfEmpty();
-
-            var hasDomainIpOrProcess = userRule.domain?.Count > 0
-                || userRule.ip?.Count > 0
-                || userRule.process?.Count > 0;
-            if (hasDomainIpOrProcess)
+            if (NormalizeUserRule(userRule, ruleId, context.RoutingDiagnostics))
             {
-                var it = JsonUtils.DeepCopy(userRule);
-                if (it.domain?.Count > 0)
-                {
-                    for (var k = it.domain.Count - 1; k >= 0; k--)
-                    {
-                        if (it.domain[k].StartsWith('#'))
-                        {
-                            it.domain.RemoveAt(k);
-                            continue;
-                        }
-                        it.domain[k] = it.domain[k].Replace(Global.RoutingRuleComma, ",");
-                    }
-                    if (it.domain.Count == 0)
-                    {
-                        it.domain = null;
-                    }
-                }
-                _coreConfig.routing.rules.Add(it);
-            }
-            else if (userRule.port.IsNotEmpty()
-                || userRule.protocol?.Count > 0
-                || userRule.inboundTag?.Count > 0
-                || userRule.network != null
-                )
-            {
-                var it = JsonUtils.DeepCopy(userRule);
-
-                _coreConfig.routing.rules.Add(it);
+                _coreConfig.routing.rules.Add(userRule);
             }
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
         }
+    }
+
+    internal static bool NormalizeUserRule(RulesItem4Ray rule, string ruleId, RoutingDiagnosticsSession? diagnostics)
+    {
+        rule.port = rule.port.NullIfEmpty();
+        rule.network = rule.network.NullIfEmpty();
+        rule.domain = rule.domain?.Where(domain => !domain.StartsWith('#'))
+            .Select(domain => domain.Replace(Global.RoutingRuleComma, ",")).ToList().NullIfEmpty();
+        rule.ip = rule.ip.NullIfEmpty();
+        rule.protocol = rule.protocol.NullIfEmpty();
+        rule.inboundTag = rule.inboundTag.NullIfEmpty();
+        rule.process = rule.process.NullIfEmpty();
+
+        var conditions = new (string Name, string? Value)[]
+        {
+            ("domain", Utils.List2String(rule.domain)),
+            ("ip", Utils.List2String(rule.ip)),
+            ("process", Utils.List2String(rule.process)),
+            ("port", rule.port),
+            ("network", rule.network),
+            ("protocol", Utils.List2String(rule.protocol)),
+            ("inbound", Utils.List2String(rule.inboundTag)),
+        };
+        if (!conditions.Any(condition => condition.Value.IsNotEmpty()))
+        {
+            return false;
+        }
+        if (ruleId.IsNotEmpty() && diagnostics is not null)
+        {
+            rule.ruleTag = diagnostics.RegisterXrayRule(ruleId,
+                string.Join(" · ", conditions.Where(condition => condition.Value.IsNotEmpty())
+                    .Select(condition => $"{condition.Name}={condition.Value}")));
+        }
+        return true;
     }
 
     private string GenRoutingUserRuleOutbound(string outboundTag)

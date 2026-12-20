@@ -6,7 +6,15 @@ public partial class CoreConfigV2rayService
     {
         try
         {
-            if (_config.CoreBasicItem.LogEnabled)
+            if (context.RoutingDiagnostics is not null)
+            {
+                _coreConfig.log.loglevel = _config.CoreBasicItem.Loglevel == "debug" ? "debug" : "info";
+                _coreConfig.log.error = null;
+                _coreConfig.log.access = _config.CoreBasicItem.LogEnabled
+                    ? Utils.GetLogPath($"Vaccess_{DateTime.Now:yyyy-MM-dd}.txt")
+                    : null;
+            }
+            else if (_config.CoreBasicItem.LogEnabled)
             {
                 var dtNow = DateTime.Now;
                 _coreConfig.log.loglevel = _config.CoreBasicItem.Loglevel;

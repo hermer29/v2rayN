@@ -339,6 +339,12 @@
 
                 <ContentControl x:Name="contentStatusBarView" DockPanel.Dock="Bottom" />
 
+                <DockPanel x:Name="subscriptionUpdateStatus" Margin="12,4" DockPanel.Dock="Bottom" Visibility="Collapsed">
+                    <ProgressBar x:Name="subscriptionUpdateProgress" Width="56" Height="4" Margin="0,0,10,0"
+                                 DockPanel.Dock="Left" IsIndeterminate="True" Visibility="Collapsed" />
+                    <TextBlock x:Name="subscriptionUpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+
                 <Grid>
                     <Grid x:Name="gridMain" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>

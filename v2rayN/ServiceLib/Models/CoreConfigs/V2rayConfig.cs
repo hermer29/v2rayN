@@ -231,6 +231,7 @@ public class Routing4Ray
 
 public class RulesItem4Ray
 {
+    public string? ruleTag { get; set; }
     public string? port { get; set; }
     public string? network { get; set; }
 

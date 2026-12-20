@@ -266,7 +266,8 @@ public class DownloadService : IDisposable
     ///     Tries to download string content with a specified proxy.
     /// </summary>
     public async Task<string?> TryDownloadString(string url,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action? retrying = null)
     {
         try
         {
@@ -290,6 +291,7 @@ public class DownloadService : IDisposable
             }
         }
 
+        retrying?.Invoke();
         try
         {
             var result2 = await DownloadStringViaDownloader(url, cancellationToken);

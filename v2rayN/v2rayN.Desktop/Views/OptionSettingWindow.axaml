@@ -186,6 +186,14 @@
                             HorizontalAlignment="Left" />
 
                         <TextBlock
+                            Grid.Row="11"
+                            Margin="{StaticResource Margin4}"
+                            VerticalAlignment="Center"
+                            Text="{x:Static resx:ResUI.CustomRoutingSetting}" />
+                        <ToggleSwitch x:Name="togCustomRoutingPreset" Grid.Row="11" Grid.Column="1"
+                                      Margin="{StaticResource Margin4}" HorizontalAlignment="Left"
+                                      ToolTip.Tip="{x:Static resx:ResUI.CustomRoutingSettingTip}" />
+                        <TextBlock
                             Grid.Row="12"
                             Grid.Column="0"
                             Margin="{StaticResource Margin4}"
@@ -211,6 +219,14 @@
                             Width="200"
                             Margin="{StaticResource Margin4}" />
 
+                        <TextBlock
+                            Grid.Row="14"
+                            Margin="{StaticResource Margin4}"
+                            VerticalAlignment="Center"
+                            Text="{x:Static resx:ResUI.RoutingDiagnosticsSetting}" />
+                        <ToggleSwitch x:Name="togRoutingDiagnostics" Grid.Row="14" Grid.Column="1"
+                                      Margin="{StaticResource Margin4}" HorizontalAlignment="Left"
+                                      ToolTip.Tip="{x:Static resx:ResUI.RoutingDiagnosticsSettingTip}" />
                         <TextBlock
                             Grid.Row="15"
                             Grid.Column="0"

@@ -2073,4 +2073,70 @@
   <data name="TbRuleFieldOutboundTag" xml:space="preserve">
     <value>Исходящий тег</value>
   </data>
+  <data name="SubscriptionUpdateCanceled" xml:space="preserve">
+    <value>Обновление подписок отменено</value>
+  </data>
+  <data name="SubscriptionUpdateDirect" xml:space="preserve">
+    <value>Загрузка подписки напрямую…</value>
+  </data>
+  <data name="SubscriptionUpdateDuration" xml:space="preserve">
+    <value>{0} · {1:0.0} с</value>
+  </data>
+  <data name="SubscriptionUpdateFailed" xml:space="preserve">
+    <value>Подписки не обновлены</value>
+  </data>
+  <data name="SubscriptionUpdateProxy" xml:space="preserve">
+    <value>Загрузка подписки через прокси…</value>
+  </data>
+  <data name="SubscriptionUpdateRetry" xml:space="preserve">
+    <value>Повторная загрузка напрямую…</value>
+  </data>
+  <data name="RoutingDiagnosticsActive" xml:space="preserve">
+    <value>Срабатывания с запуска ядра. В последнем решении указан маршрут и условия действующего правила.</value>
+  </data>
+  <data name="RoutingDiagnosticsCustom" xml:space="preserve">
+    <value>Основное ядро использует правила из конфигурации профиля. Выбранный пресет не меняет эти правила.</value>
+  </data>
+  <data name="RoutingDiagnosticsHits" xml:space="preserve">
+    <value>Срабатывания</value>
+  </data>
+  <data name="RoutingDiagnosticsReason" xml:space="preserve">
+    <value>Последнее решение</value>
+  </data>
+  <data name="RoutingDiagnosticsSetting" xml:space="preserve">
+    <value>Диагностика правил маршрутизации</value>
+  </data>
+  <data name="RoutingDiagnosticsSettingTip" xml:space="preserve">
+    <value>Собирает срабатывания в памяти для конфигураций Xray и sing-box, созданных приложением. Подробный журнал ядра поступает в окно приложения.</value>
+  </data>
+  <data name="RoutingDiagnosticsUnavailable" xml:space="preserve">
+    <value>Запущенное ядро не передаёт данные для этого пресета. Примените пресет в поддерживаемом профиле.</value>
+  </data>
+  <data name="CustomRoutingApplied" xml:space="preserve">
+    <value>Пресет «{0}» применяется в Custom Xray перед его правилами трафика. Резервные маршруты профиля сохраняются.</value>
+  </data>
+  <data name="CustomRoutingNoInbound" xml:space="preserve">
+    <value>Пресет не применён. В Custom Xray нужен вход SOCKS, HTTP, mixed или TUN с указанным тегом.</value>
+  </data>
+  <data name="CustomRoutingNoOutbound" xml:space="preserve">
+    <value>Пресет не применён. Для правила «{0}» не найден выход или балансировщик «{1}».</value>
+  </data>
+  <data name="CustomRoutingNoRules" xml:space="preserve">
+    <value>Пресет не применён. В нём нет включённых правил трафика для входов Custom Xray.</value>
+  </data>
+  <data name="CustomRoutingSetting" xml:space="preserve">
+    <value>Применять пресет к Custom Xray</value>
+  </data>
+  <data name="CustomRoutingSettingTip" xml:space="preserve">
+    <value>Применяет правила трафика к совместимым Custom Xray при запуске ядра. Исходные файлы профилей сохраняются.</value>
+  </data>
+  <data name="CustomRoutingUnsupported" xml:space="preserve">
+    <value>Пресет не применён. Этот параметр поддерживает Custom Xray в формате JSON.</value>
+  </data>
+  <data name="CustomRoutingValidationFailed" xml:space="preserve">
+    <value>Пресет не применён. Xray не подтвердил корректность объединённой конфигурации. Профиль использует свои правила.</value>
+  </data>
+  <data name="CustomRoutingValidationGeodata" xml:space="preserve">
+    <value>Пресет не применён. Xray не удалось загрузить категорию {0} из {1}. Профиль использует свои правила.</value>
+  </data>
 </root>

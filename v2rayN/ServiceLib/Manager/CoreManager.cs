@@ -1,3 +1,6 @@
+using CliWrap;
+using CliWrap.Buffered;
+
 namespace ServiceLib.Manager;
 
 /// <summary>
@@ -17,6 +20,11 @@ public class CoreManager
     private bool _linuxSudo = false;
     private Func<bool, string, Task>? _updateFunc;
     private const string _tag = "CoreHandler";
+    public string? CustomRoutingStatus { get; private set; }
+
+    public RoutingDiagnosticsSession[] GetRoutingDiagnostics(string presetId)
+        => [.. new[] { _processService?.RoutingDiagnostics, _processPreService?.RoutingDiagnostics }
+            .OfType<RoutingDiagnosticsSession>().Where(session => session.PresetId == presetId)];
 
     public async Task Init(Config config, Func<bool, string, Task> updateFunc)
     {
@@ -71,12 +79,37 @@ public class CoreManager
         }
 
         var node = mainContext.Node;
+        mainContext = WithRoutingDiagnostics(mainContext, allowCustom: true);
         var fileName = Utils.GetBinConfigPath(Global.CoreConfigFileName);
         var result = await CoreConfigHandler.GenerateClientConfig(mainContext, fileName);
         if (result.Success != true)
         {
             await UpdateFunc(true, result.Msg);
             return;
+        }
+
+        string? customRoutingStatus = null;
+        if (node.ConfigType == EConfigType.Custom)
+        {
+            if (mainContext.AppConfig.GuiItem.ApplyRoutingPresetToCustom)
+            {
+                var overlay = await ApplyCustomRouting(mainContext, fileName);
+                customRoutingStatus = overlay.Msg;
+                Logging.SaveLog($"[CustomRouting] {customRoutingStatus?.ReplaceLineEndings(" ")}");
+                await UpdateFunc(false, customRoutingStatus);
+                if (!overlay.Success)
+                {
+                    mainContext = mainContext with { RoutingDiagnostics = null };
+                }
+            }
+            else
+            {
+                customRoutingStatus = ResUI.RoutingDiagnosticsCustom;
+            }
+        }
+        else if (HasFullConfigTemplate(mainContext))
+        {
+            customRoutingStatus = ResUI.RoutingDiagnosticsCustom;
         }
 
         await UpdateFunc(false, $"{node.GetSummary()}");
@@ -95,6 +128,7 @@ public class CoreManager
         {
             return;
         }
+        CustomRoutingStatus = customRoutingStatus;
 
         await WaitForProxyPort(preContext);
         if (!await CoreStartPreService(preContext))
@@ -156,6 +190,7 @@ public class CoreManager
 
     public async Task CoreStop()
     {
+        CustomRoutingStatus = null;
         try
         {
             if (_linuxSudo)
@@ -192,8 +227,8 @@ public class CoreManager
         var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
 
-        var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog;
-        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled);
+        var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog || context.RoutingDiagnostics is not null;
+        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled, context.RoutingDiagnostics);
         if (proc is null)
         {
             return false;
@@ -215,6 +250,7 @@ public class CoreManager
             return false;
         }
 
+        preContext = WithRoutingDiagnostics(preContext);
         var preCoreType = preContext.Node?.CoreType ?? ECoreType.sing_box;
         var fileName = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
         var result = await CoreConfigHandler.GenerateClientConfig(preContext, fileName);
@@ -227,7 +263,7 @@ public class CoreManager
         }
 
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(preCoreType);
-        var proc = await RunProcess(coreInfo, Global.CorePreConfigFileName, true, true, preContext.IsTunEnabled);
+        var proc = await RunProcess(coreInfo, Global.CorePreConfigFileName, true, true, preContext.IsTunEnabled, preContext.RoutingDiagnostics);
         if (proc is null)
         {
             return false;
@@ -240,6 +276,77 @@ public class CoreManager
     private async Task UpdateFunc(bool notify, string msg)
     {
         await _updateFunc?.Invoke(notify, msg);
+    }
+
+    private static CoreConfigContext WithRoutingDiagnostics(CoreConfigContext context, bool allowCustom = false)
+        => context.AppConfig.GuiItem.EnableRoutingDiagnostics
+            && context.RunCoreType is ECoreType.Xray or ECoreType.sing_box
+            && (context.Node.ConfigType != EConfigType.Custom
+                || (allowCustom && context.RunCoreType == ECoreType.Xray && context.AppConfig.GuiItem.ApplyRoutingPresetToCustom))
+            && !HasFullConfigTemplate(context)
+            && context.RoutingItem?.Id.IsNotEmpty() == true
+            ? context with { RoutingDiagnostics = new(context.RoutingItem.Id, context.RunCoreType) }
+            : context;
+
+    private static bool HasFullConfigTemplate(CoreConfigContext context)
+        => context.FullConfigTemplate is { Enabled: true } template
+            && (context.IsTunEnabled ? template.TunConfig : template.Config).IsNotEmpty();
+
+    private static async Task<RetResult> ApplyCustomRouting(CoreConfigContext context, string configPath)
+    {
+        Logging.SaveLog($"[CustomRouting] Building preset {context.RoutingItem?.Id} for {context.RunCoreType}");
+        if (context.RunCoreType != ECoreType.Xray)
+        {
+            return new(false, ResUI.CustomRoutingUnsupported);
+        }
+        var stage = $"{configPath}.{Guid.NewGuid():N}.json";
+        try
+        {
+            var result = CustomXrayRouting.Apply(await File.ReadAllTextAsync(configPath), context.RoutingItem, context.RoutingDiagnostics);
+            if (!result.Success || result.Data is not string content)
+            {
+                return result;
+            }
+            var coreInfo = CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray);
+            var executable = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out _);
+            if (executable.IsNullOrEmpty())
+            {
+                Logging.SaveLog("[CustomRouting] Xray executable is unavailable for config validation.");
+                return new(false, ResUI.CustomRoutingValidationFailed);
+            }
+            await File.WriteAllTextAsync(stage, content);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var validation = await Cli.Wrap(executable)
+                .WithArguments(["run", "-test", "-c", stage])
+                .WithWorkingDirectory(Utils.GetBinConfigPath())
+                .WithEnvironmentVariables(coreInfo.Environment)
+                .WithValidation(CommandResultValidation.None)
+                .ExecuteBufferedAsync(timeout.Token);
+            if (validation.ExitCode != 0)
+            {
+                var reason = CustomXrayRouting.DescribeValidationFailure($"{validation.StandardError}\n{validation.StandardOutput}");
+                Logging.SaveLog($"[CustomRouting] Xray validation exited with code {validation.ExitCode}.");
+                return new(false, reason);
+            }
+            File.Move(stage, configPath, overwrite: true);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("[CustomRouting] Configuration preparation or validation failed", ex);
+            return new(false, ResUI.CustomRoutingValidationFailed);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(stage);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logging.SaveLog(_tag, ex);
+            }
+        }
     }
 
     private static async Task WaitForProxyPort(CoreConfigContext? preContext)
@@ -328,7 +435,8 @@ public class CoreManager
             && isNonWindows;
     }
 
-    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false)
+    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo,
+        bool isTunLaunch = false, RoutingDiagnosticsSession? routingDiagnostics = null)
     {
         var fileName = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out var msg);
         if (fileName.IsNullOrEmpty())
@@ -344,10 +452,10 @@ public class CoreManager
             {
                 _linuxSudo = true;
                 await CoreAdminManager.Instance.Init(_config, _updateFunc);
-                return await CoreAdminManager.Instance.RunProcessAsLinuxSudo(fileName, coreInfo, configPath);
+                return await CoreAdminManager.Instance.RunProcessAsLinuxSudo(fileName, coreInfo, configPath, routingDiagnostics);
             }
 
-            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog);
+            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog, routingDiagnostics);
         }
         catch (Exception ex)
         {
@@ -357,7 +465,8 @@ public class CoreManager
         }
     }
 
-    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog)
+    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog,
+        RoutingDiagnosticsSession? routingDiagnostics)
     {
         var environmentVars = new Dictionary<string, string>();
         foreach (var kv in coreInfo.Environment)
@@ -372,7 +481,8 @@ public class CoreManager
             displayLog: displayLog,
             redirectInput: false,
             environmentVars: environmentVars,
-            updateFunc: _updateFunc
+            updateFunc: _updateFunc,
+            routingDiagnostics: routingDiagnostics
         );
 
         await procService.StartAsync();

@@ -6,6 +6,13 @@ public partial class CoreConfigSingboxService
     {
         try
         {
+            if (context.RoutingDiagnostics is not null)
+            {
+                _coreConfig.log.level = "debug";
+                _coreConfig.log.disabled = false;
+                _coreConfig.log.output = null;
+                return;
+            }
             switch (_config.CoreBasicItem.Loglevel)
             {
                 case "debug":

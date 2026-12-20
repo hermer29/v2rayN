@@ -218,7 +218,7 @@ public class CoreConfigContextBuilder
         var node = nodeContext.Node;
         var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
 
-        var preSocksItem = GetPreSocksItem(config, node, coreType);
+        var preSocksItem = await GetPreSocksItemAsync(config, node, coreType);
         if (preSocksItem != null)
         {
             var preSocksResult = await Build(nodeContext.AppConfig, preSocksItem);
@@ -541,7 +541,7 @@ public class CoreConfigContextBuilder
     /// <param name="node">Server node that might need pre-SOCKS</param>
     /// <param name="coreType">Core type being used</param>
     /// <returns>A SOCKS profile item or null if not needed</returns>
-    private static ProfileItem? GetPreSocksItem(Config config, ProfileItem node, ECoreType coreType)
+    private static async Task<ProfileItem?> GetPreSocksItemAsync(Config config, ProfileItem node, ECoreType coreType)
     {
         ProfileItem? itemSocks = null;
         var enableLegacyProtect = config.TunModeItem.EnableLegacyProtect;
@@ -558,9 +558,23 @@ public class CoreConfigContextBuilder
                 Port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks)
             };
         }
-        else if (node.ConfigType == EConfigType.Custom
-            && node.PreSocksPort is > 0 and <= 65535)
+        else if (node.ConfigType == EConfigType.Custom)
         {
+            var port = node.PreSocksPort is > 0 and <= 65535 ? node.PreSocksPort : null;
+            if (port is null && config.TunModeItem.EnableTun && coreType == ECoreType.Xray)
+            {
+                var localPort = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+                if (await HasCustomSocksForTunAsync(node, localPort))
+                {
+                    port = localPort;
+                    Logging.SaveLog($"[CustomRouting] TUN will forward to the Custom Xray SOCKS inbound at {Global.Loopback}:{port}.");
+                }
+            }
+            if (port is null)
+            {
+                return null;
+            }
+
             var customPreCoreType = AppManager.Instance.GetCoreType(null, EConfigType.Custom);
             var preCoreType = (enableLegacyProtect && config.TunModeItem.EnableTun) ? ECoreType.sing_box : customPreCoreType;
             itemSocks = new ProfileItem()
@@ -568,9 +582,43 @@ public class CoreConfigContextBuilder
                 CoreType = preCoreType,
                 ConfigType = EConfigType.SOCKS,
                 Address = Global.Loopback,
-                Port = node.PreSocksPort.Value,
+                Port = port.Value,
             };
         }
         return itemSocks;
+    }
+
+    private static async Task<bool> HasCustomSocksForTunAsync(ProfileItem node, int localPort)
+    {
+        if (localPort is <= 0 or > 65535 || node.Address.IsNullOrEmpty())
+        {
+            return false;
+        }
+
+        try
+        {
+            var path = File.Exists(node.Address) ? node.Address : Utils.GetConfigPath(node.Address);
+            if (!File.Exists(path)
+                || JsonUtils.ParseJson(await File.ReadAllTextAsync(path)) is not JsonObject config
+                || config["inbounds"] is not JsonArray inbounds)
+            {
+                return false;
+            }
+            var items = inbounds.OfType<JsonObject>().ToList();
+            return !items.Any(inbound => Text(inbound, "protocol") == "tun")
+                && items.Any(inbound => Text(inbound, "protocol") is "socks" or "mixed"
+                    && Text(inbound, "listen") is "" or "0.0.0.0" or "127.0.0.1" or "localhost"
+                    && inbound["port"] is JsonValue port && int.TryParse(port.ToString(), out var number) && number == localPort
+                    && (inbound["settings"] is null || inbound["settings"] is JsonObject settings
+                        && Text(settings, "auth") is "" or "noauth"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logging.SaveLog("[CustomRouting] Unable to inspect the Custom Xray SOCKS inbound for TUN", ex);
+            return false;
+        }
+
+        static string Text(JsonObject item, string key)
+            => item[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
     }
 }

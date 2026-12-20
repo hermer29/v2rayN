@@ -23,6 +23,14 @@ public partial class RoutingRuleSettingWindow
             this.OneWayBind(ViewModel, vm => vm.RulesItems, v => v.lstRules.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstRules.SelectedItem).DisposeWith(disposables);
 
+            this.OneWayBind(ViewModel, vm => vm.ShowRoutingStatus, v => v.txtRoutingDiagnostics.Visibility).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.RoutingDiagnosticsStatus, v => v.txtRoutingDiagnostics.Text).DisposeWith(disposables);
+            routingHitsColumn.Visibility = routingReasonColumn.Visibility = ViewModel.ShowRoutingDiagnostics
+                ? Visibility.Visible : Visibility.Collapsed;
+            var diagnosticsLifetime = new CancellationDisposable();
+            diagnosticsLifetime.DisposeWith(disposables);
+            _ = ViewModel.WatchRoutingDiagnosticsAsync(diagnosticsLifetime.Token);
+
             this.Bind(ViewModel, vm => vm.SelectedRouting.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedRouting.DomainStrategy, v => v.cmbdomainStrategy.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedRouting.DomainStrategy4Singbox, v => v.cmbdomainStrategy4Singbox.Text).DisposeWith(disposables);

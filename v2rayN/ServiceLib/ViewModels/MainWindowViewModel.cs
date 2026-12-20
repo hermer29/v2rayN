@@ -50,6 +50,12 @@ public partial class MainWindowViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> SubGroupUpdateCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SubGroupUpdateViaProxyCmd { get; }
 
+    [Reactive] public partial string SubscriptionUpdateStatus { get; set; }
+    [Reactive] public partial bool HasSubscriptionUpdateStatus { get; set; }
+    [Reactive] public partial bool IsSubscriptionUpdateRunning { get; set; }
+
+    private readonly Dictionary<Guid, string> _activeSubscriptionUpdates = new();
+
     //Setting
     public ReactiveCommand<RxVoid, RxVoid> OptionSettingCmd { get; }
 
@@ -270,6 +276,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             .AsObservable()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(bl => BlNewUpdate = bl);
+
+        AppEvents.SubscriptionUpdateChanged
+            .AsObservable()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .Subscribe(UpdateSubscriptionStatus);
 
         #endregion AppEvents
 
@@ -552,6 +563,23 @@ public partial class MainWindowViewModel : MyReactiveObject
     #endregion Add Servers
 
     #region Subscription
+    private void UpdateSubscriptionStatus(SubscriptionUpdateProgress progress)
+    {
+        if (progress.IsRunning)
+        {
+            _activeSubscriptionUpdates[progress.Id] = progress.Message;
+            SubscriptionUpdateStatus = progress.Message;
+        }
+        else
+        {
+            _activeSubscriptionUpdates.Remove(progress.Id);
+            SubscriptionUpdateStatus = _activeSubscriptionUpdates.Values.LastOrDefault() ?? progress.Message;
+        }
+
+        IsSubscriptionUpdateRunning = _activeSubscriptionUpdates.Count > 0;
+        HasSubscriptionUpdateStatus = true;
+    }
+
 
     private async Task SubSettingAsync()
     {

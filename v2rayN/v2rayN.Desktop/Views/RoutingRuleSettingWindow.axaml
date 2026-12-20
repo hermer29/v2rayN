@@ -180,6 +180,9 @@
             </StackPanel>
         </Grid>
 
+        <TextBlock x:Name="txtRoutingDiagnostics" Margin="8,4" DockPanel.Dock="Top"
+                   IsVisible="False" TextWrapping="Wrap" />
+
         <TabControl x:Name="tabAdvanced">
             <TabItem HorizontalAlignment="Left" Header="{x:Static resx:ResUI.menuRuleList}">
                 <DataGrid

@@ -4,11 +4,13 @@ public class ProcessService : IDisposable
 {
     private readonly Process _process;
     private readonly Func<bool, string, Task>? _updateFunc;
+    private volatile RoutingDiagnosticsSession? _routingDiagnostics;
     private bool _isDisposed;
 
     public int Id => _process.Id;
     public IntPtr Handle => _process.Handle;
     public bool HasExited => _process.HasExited;
+    public RoutingDiagnosticsSession? RoutingDiagnostics => _routingDiagnostics;
 
     public ProcessService(
         string fileName,
@@ -17,9 +19,11 @@ public class ProcessService : IDisposable
         bool displayLog,
         bool redirectInput,
         Dictionary<string, string>? environmentVars,
-        Func<bool, string, Task>? updateFunc)
+        Func<bool, string, Task>? updateFunc,
+        RoutingDiagnosticsSession? routingDiagnostics = null)
     {
         _updateFunc = updateFunc;
+        _routingDiagnostics = routingDiagnostics;
 
         _process = new Process
         {
@@ -120,7 +124,7 @@ public class ProcessService : IDisposable
     {
         void dataHandler(object sender, DataReceivedEventArgs e)
         {
-            if (e.Data.IsNotEmpty())
+            if (e.Data.IsNotEmpty() && _routingDiagnostics?.TryRecord(e.Data) != true)
             {
                 _ = _updateFunc?.Invoke(false, e.Data + Environment.NewLine);
             }
@@ -131,6 +135,7 @@ public class ProcessService : IDisposable
 
         _process.Exited += (s, e) =>
         {
+            _routingDiagnostics = null;
             try
             {
                 _process.OutputDataReceived -= dataHandler;
@@ -144,6 +149,7 @@ public class ProcessService : IDisposable
 
     public void Dispose()
     {
+        _routingDiagnostics = null;
         if (_isDisposed)
         {
             return;

@@ -273,7 +273,7 @@ public partial class CoreConfigSingboxService
                         continue;
                     }
 
-                    GenRoutingUserRule(item1);
+                    AddUserRule(item1);
 
                     if (item1.Ip?.Count > 0)
                     {
@@ -286,7 +286,7 @@ public partial class CoreConfigSingboxService
                 _coreConfig.route.rules.Add(resolveRule);
                 foreach (var item2 in ipRules)
                 {
-                    GenRoutingUserRule(item2);
+                    AddUserRule(item2);
                 }
             }
 
@@ -307,6 +307,19 @@ public partial class CoreConfigSingboxService
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
+        }
+
+        void AddUserRule(RulesItem item)
+        {
+            var startIndex = _coreConfig.route.rules.Count;
+            GenRoutingUserRule(item);
+            if (context.RoutingDiagnostics is { } diagnostics && item.Id.IsNotEmpty())
+            {
+                for (var index = startIndex; index < _coreConfig.route.rules.Count; index++)
+                {
+                    diagnostics.RegisterSingboxRule(index, item.Id);
+                }
+            }
         }
     }
 

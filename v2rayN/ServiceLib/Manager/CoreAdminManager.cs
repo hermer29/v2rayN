@@ -29,7 +29,8 @@ public class CoreAdminManager
         await _updateFunc?.Invoke(notify, msg);
     }
 
-    public async Task<ProcessService?> RunProcessAsLinuxSudo(string fileName, CoreInfo coreInfo, string configPath)
+    public async Task<ProcessService?> RunProcessAsLinuxSudo(string fileName, CoreInfo coreInfo, string configPath,
+        RoutingDiagnosticsSession? routingDiagnostics = null)
     {
         StringBuilder sb = new();
         sb.AppendLine("#!/bin/bash");
@@ -55,7 +56,8 @@ public class CoreAdminManager
             displayLog: true,
             redirectInput: true,
             environmentVars: null,
-            updateFunc: _updateFunc
+            updateFunc: _updateFunc,
+            routingDiagnostics: routingDiagnostics
         );
 
         await procService.StartAsync(AppManager.Instance.LinuxSudoPwd);

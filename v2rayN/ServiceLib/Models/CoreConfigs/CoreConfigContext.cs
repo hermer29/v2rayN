@@ -11,6 +11,7 @@ public record CoreConfigContext
     public Config AppConfig { get; init; } = new();
     public FullConfigTemplateItem? FullConfigTemplate { get; init; } = new();
 
+    public RoutingDiagnosticsSession? RoutingDiagnostics { get; init; }
     public Dictionary<string, string> CustomOutboundContent { get; init; } = new();
 
     // Test ServerTestItem Map

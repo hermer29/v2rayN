@@ -42,6 +42,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
     [Reactive] public partial bool AutoRun { get; set; }
     [Reactive] public partial bool EnableStatistics { get; set; }
+    [Reactive] public partial bool EnableRoutingDiagnostics { get; set; }
+    [Reactive] public partial bool ApplyRoutingPresetToCustom { get; set; }
     [Reactive] public partial bool KeepOlderDedupl { get; set; }
     [Reactive] public partial bool DisplayRealTimeSpeed { get; set; }
     [Reactive] public partial bool EnableAutoAdjustMainLvColWidth { get; set; }
@@ -182,6 +184,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         AutoRun = _config.GuiItem.AutoRun;
         EnableStatistics = _config.GuiItem.EnableStatistics;
+        EnableRoutingDiagnostics = _config.GuiItem.EnableRoutingDiagnostics;
+        ApplyRoutingPresetToCustom = _config.GuiItem.ApplyRoutingPresetToCustom;
         DisplayRealTimeSpeed = _config.GuiItem.DisplayRealTimeSpeed;
         KeepOlderDedupl = _config.GuiItem.KeepOlderDedupl;
         EnableAutoAdjustMainLvColWidth = _config.UiItem.EnableAutoAdjustMainLvColWidth;
@@ -367,6 +371,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         _config.GuiItem.AutoRun = AutoRun;
         _config.GuiItem.EnableStatistics = EnableStatistics;
+        _config.GuiItem.EnableRoutingDiagnostics = EnableRoutingDiagnostics;
+        _config.GuiItem.ApplyRoutingPresetToCustom = ApplyRoutingPresetToCustom;
         _config.GuiItem.DisplayRealTimeSpeed = DisplayRealTimeSpeed;
         _config.GuiItem.KeepOlderDedupl = KeepOlderDedupl;
         _config.UiItem.EnableAutoAdjustMainLvColWidth = EnableAutoAdjustMainLvColWidth;

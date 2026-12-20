@@ -2076,4 +2076,70 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="TbRuleFieldAll" xml:space="preserve">
     <value>All</value>
   </data>
+  <data name="SubscriptionUpdateCanceled" xml:space="preserve">
+    <value>Subscription update canceled</value>
+  </data>
+  <data name="SubscriptionUpdateDirect" xml:space="preserve">
+    <value>Downloading subscription directly…</value>
+  </data>
+  <data name="SubscriptionUpdateDuration" xml:space="preserve">
+    <value>{0} · {1:0.0} s</value>
+  </data>
+  <data name="SubscriptionUpdateFailed" xml:space="preserve">
+    <value>No subscriptions updated</value>
+  </data>
+  <data name="SubscriptionUpdateProxy" xml:space="preserve">
+    <value>Downloading subscription through proxy…</value>
+  </data>
+  <data name="SubscriptionUpdateRetry" xml:space="preserve">
+    <value>Retrying download directly…</value>
+  </data>
+  <data name="RoutingDiagnosticsActive" xml:space="preserve">
+    <value>Matches since core startup. The last decision shows the route and conditions reported or applied by the core.</value>
+  </data>
+  <data name="RoutingDiagnosticsCustom" xml:space="preserve">
+    <value>The main core uses routing from the profile's own configuration. This preset does not change those rules.</value>
+  </data>
+  <data name="RoutingDiagnosticsHits" xml:space="preserve">
+    <value>Matches</value>
+  </data>
+  <data name="RoutingDiagnosticsReason" xml:space="preserve">
+    <value>Last decision</value>
+  </data>
+  <data name="RoutingDiagnosticsSetting" xml:space="preserve">
+    <value>Routing rule diagnostics</value>
+  </data>
+  <data name="RoutingDiagnosticsSettingTip" xml:space="preserve">
+    <value>Collect matches in memory for generated Xray and sing-box configs. Detailed core logs are redirected to the app while enabled.</value>
+  </data>
+  <data name="RoutingDiagnosticsUnavailable" xml:space="preserve">
+    <value>No diagnostic data from the running core for this preset. Apply the preset to a supported profile.</value>
+  </data>
+  <data name="CustomRoutingApplied" xml:space="preserve">
+    <value>Preset “{0}” is applied to Custom Xray before its traffic rules. Its own fallback routing is retained.</value>
+  </data>
+  <data name="CustomRoutingNoInbound" xml:space="preserve">
+    <value>Preset not applied. Custom Xray must have a tagged SOCKS, HTTP, mixed or TUN inbound.</value>
+  </data>
+  <data name="CustomRoutingNoOutbound" xml:space="preserve">
+    <value>Preset not applied. Rule “{0}” needs an outbound or balancer for “{1}”.</value>
+  </data>
+  <data name="CustomRoutingNoRules" xml:space="preserve">
+    <value>Preset not applied. It has no enabled traffic rules for the Custom Xray inbounds.</value>
+  </data>
+  <data name="CustomRoutingSetting" xml:space="preserve">
+    <value>Apply routing preset to Custom Xray</value>
+  </data>
+  <data name="CustomRoutingSettingTip" xml:space="preserve">
+    <value>Applies traffic rules to compatible Custom Xray profiles when starting the core. Original profile files stay intact.</value>
+  </data>
+  <data name="CustomRoutingUnsupported" xml:space="preserve">
+    <value>Preset not applied. This option supports Custom Xray JSON profiles.</value>
+  </data>
+  <data name="CustomRoutingValidationFailed" xml:space="preserve">
+    <value>Preset not applied. Xray could not validate the combined configuration. The profile uses its own rules.</value>
+  </data>
+  <data name="CustomRoutingValidationGeodata" xml:space="preserve">
+    <value>Preset not applied. Xray could not load category {0} from {1}. The profile uses its own rules.</value>
+  </data>
 </root>
