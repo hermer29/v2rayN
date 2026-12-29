@@ -58,8 +58,8 @@ jobs:
           test -x "$app/MacOS/mcp/v2rayN.Mcp"
           expected_arch="${RID#osx-}"
           if [[ "$expected_arch" == x64 ]]; then expected_arch=x86_64; fi
-          lipo -verify_arch "$expected_arch" "$app/MacOS/v2rayN"
-          lipo -verify_arch "$expected_arch" "$app/MacOS/mcp/v2rayN.Mcp"
+          [[ "$(lipo -archs "$app/MacOS/v2rayN")" == "$expected_arch" ]]
+          [[ "$(lipo -archs "$app/MacOS/mcp/v2rayN.Mcp")" == "$expected_arch" ]]
           hdiutil verify "v2rayN-$PACKAGE_ARCH.dmg"
 
       - uses: actions/upload-artifact@v7
