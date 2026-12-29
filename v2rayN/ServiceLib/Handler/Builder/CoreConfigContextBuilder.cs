@@ -31,10 +31,11 @@ public class CoreConfigContextBuilder
     ///     Builds a <see cref="CoreConfigContext" /> for the given node, resolves its proxy map,
     ///     and processes outbound nodes referenced by routing rules.
     /// </summary>
-    public static async Task<CoreConfigContextBuilderResult> Build(Config config, ProfileItem node)
+    public static async Task<CoreConfigContextBuilderResult> Build(Config config, ProfileItem node, RoutingItem? routingOverride = null)
     {
         var runCoreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
         var coreType = runCoreType == ECoreType.sing_box ? ECoreType.sing_box : ECoreType.Xray;
+        var savedRouting = routingOverride?.Copy() ?? await ConfigDbHandler.GetDefaultRouting();
         var context = new CoreConfigContext
         {
             Node = node,
@@ -46,7 +47,8 @@ public class CoreConfigContextBuilder
             SimpleDnsItem = config.SimpleDNSItem,
             ProtectDomainList = [],
             RawDnsItem = await ConfigDbQuery.GetDNSItem(coreType),
-            RoutingItem = await ConfigDbHandler.GetDefaultRouting(),
+            RoutingItem = WithProxyDomainOverrides(savedRouting is { Enabled: true } ? savedRouting : null,
+                config.RoutingBasicItem?.ProxyDomainOverrides),
             IsWindows = Utils.IsWindows(),
             IsMacOS = Utils.IsMacOS(),
             IsLinux = Utils.IsLinux(),
@@ -168,15 +170,15 @@ public class CoreConfigContextBuilder
     ///     the main build succeeds, also builds the optional pre-socks context required for TUN
     ///     protection or pre-socks proxy chaining.
     /// </summary>
-    public static async Task<CoreConfigContextBuilderAllResult> BuildAll(Config config, ProfileItem node)
+    public static async Task<CoreConfigContextBuilderAllResult> BuildAll(Config config, ProfileItem node, RoutingItem? routing = null)
     {
-        var mainResult = await Build(config, node);
+        var mainResult = await Build(config, node, routing);
         if (!mainResult.Success)
         {
             return new CoreConfigContextBuilderAllResult(mainResult, null);
         }
 
-        var preResult = await BuildPreSocksIfNeeded(mainResult.Context);
+        var preResult = await BuildPreSocksIfNeeded(mainResult.Context, routing);
         if (preResult is null)
         {
             return new CoreConfigContextBuilderAllResult(mainResult, null);
@@ -208,11 +210,31 @@ public class CoreConfigContextBuilder
         return new CoreConfigContextBuilderAllResult(resolvedMainResult, preResult);
     }
 
+    internal static RoutingItem? WithProxyDomainOverrides(RoutingItem? routing, List<string>? domains)
+    {
+        if (domains is not { Count: > 0 })
+        {
+            return routing;
+        }
+
+        routing ??= new RoutingItem { Id = "proxy-domain-overrides" };
+        var rules = JsonUtils.Deserialize<List<RulesItem>>(routing.RuleSet) ?? [];
+        rules.Insert(0, new RulesItem
+        {
+            Id = "proxy-domain-overrides",
+            Remarks = "Proxy domain overrides",
+            OutboundTag = Global.ProxyTag,
+            Domain = domains.Select(domain => "domain:" + domain).ToList(),
+        });
+        routing.RuleSet = JsonUtils.Serialize(rules, false);
+        return routing;
+    }
+
     /// <summary>
     ///     Determines whether a pre-socks context is required for <paramref name="nodeContext" />
     ///     and, if so, builds and returns it. Returns <c>null</c> when no pre-socks core is needed.
     /// </summary>
-    private static async Task<CoreConfigContextBuilderResult?> BuildPreSocksIfNeeded(CoreConfigContext nodeContext)
+    private static async Task<CoreConfigContextBuilderResult?> BuildPreSocksIfNeeded(CoreConfigContext nodeContext, RoutingItem? routing)
     {
         var config = nodeContext.AppConfig;
         var node = nodeContext.Node;
@@ -221,7 +243,7 @@ public class CoreConfigContextBuilder
         var preSocksItem = await GetPreSocksItemAsync(config, node, coreType);
         if (preSocksItem != null)
         {
-            var preSocksResult = await Build(nodeContext.AppConfig, preSocksItem);
+            var preSocksResult = await Build(nodeContext.AppConfig, preSocksItem, routing);
 
             var protectCoreTypeList = new HashSet<ECoreType>(nodeContext.ProtectCoreTypeList) { nodeContext.RunCoreType };
 

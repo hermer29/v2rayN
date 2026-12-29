@@ -9,7 +9,7 @@ public static class SysProxyHandler
     {
         var type = config.SystemProxyItem.SysProxyType;
 
-        if (forceDisable && type != ESysProxyType.Unchanged)
+        if (!config.VpnEnabled || forceDisable && type != ESysProxyType.Unchanged)
         {
             type = ESysProxyType.ForcedClear;
         }
@@ -63,6 +63,7 @@ public static class SysProxyHandler
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
+            return false;
         }
         return true;
     }

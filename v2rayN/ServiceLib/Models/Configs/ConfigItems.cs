@@ -166,6 +166,7 @@ public class SpeedTestItem
 
 public class RoutingBasicItem
 {
+    public List<string>? ProxyDomainOverrides { get; set; }
     public string DomainStrategy { get; set; }
     public string DomainStrategy4Singbox { get; set; }
     public string? GeoSourceUrl { get; set; }

@@ -22,6 +22,23 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private ClashConnectionsView? _clashConnectionsView;
     private ClashProxiesView? _clashProxiesView;
 
+    private async void OpenZapretSettings(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (ViewModel == null)
+        {
+            return;
+        }
+        try
+        {
+            await new ZapretSettingsWindow { DataContext = await ViewModel.CreateZapretEditorAsync() }.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Open Zapret settings", ex);
+            NoticeManager.Instance.Enqueue(ex.Message);
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
@@ -84,6 +101,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             this.BindCommand(ViewModel, vm => vm.RegionalPresetIranCmd, v => v.menuRegionalPresetsIran).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.menuReload).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.ToggleVpnCmd, v => v.menuToggleVpn).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.ToggleVpnLabel, v => v.menuToggleVpn.Header).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlReloadEnabled, v => v.menuReload.IsEnabled).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlNewUpdate, v => v.btnNewUpdate.IsVisible).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.HasSubscriptionUpdateStatus, v => v.subscriptionUpdateStatus.IsVisible).DisposeWith(disposables);

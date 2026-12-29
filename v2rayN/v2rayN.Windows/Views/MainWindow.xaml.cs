@@ -13,6 +13,23 @@ public partial class MainWindow
     private CheckUpdateView? _checkUpdateView;
     private BackupAndRestoreView? _backupAndRestoreView;
 
+    private async void OpenZapretSettings(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel == null)
+        {
+            return;
+        }
+        try
+        {
+            new ZapretSettingsWindow { Owner = this, DataContext = await ViewModel.CreateZapretEditorAsync() }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Open Zapret settings", ex);
+            NoticeManager.Instance.Enqueue(ex.Message);
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
@@ -77,6 +94,8 @@ public partial class MainWindow
             this.BindCommand(ViewModel, vm => vm.RegionalPresetIranCmd, v => v.menuRegionalPresetsIran).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.menuReload).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.ToggleVpnCmd, v => v.menuToggleVpn).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.ToggleVpnLabel, v => v.menuToggleVpn.Header).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlReloadEnabled, v => v.menuReload.IsEnabled).DisposeWith(disposables);
 
             this.OneWayBind(ViewModel, vm => vm.BlNewUpdate, v => v.btnNewUpdate.Visibility).DisposeWith(disposables);

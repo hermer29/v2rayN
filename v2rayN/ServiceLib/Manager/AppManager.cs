@@ -131,6 +131,7 @@ public sealed class AppManager
             AppEvents.AppExitRequested.Publish();
             await Task.Delay(50); //Wait for AppExitRequested to be processed
 
+            await Services.Zapret.ZapretManager.Instance.StopAsync();
             await ConfigTextHandler.SaveConfig();
             await ProfileExManager.Instance.SaveTo();
             await StatisticsManager.Instance.SaveTo();

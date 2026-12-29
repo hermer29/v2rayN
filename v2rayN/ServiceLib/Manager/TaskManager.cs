@@ -18,6 +18,10 @@ public class TaskManager
     private async Task ScheduledTasks()
     {
         Logging.SaveLog("Setup Scheduled Tasks");
+        if (OperatingSystem.IsWindows())
+        {
+            _ = Services.Zapret.ZapretManager.Instance.CheckUpdateAsync();
+        }
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
         var numOfExecuted = 1;
@@ -52,6 +56,10 @@ public class TaskManager
             //Execute once 1 hour
             if (numOfExecuted % 60 == 0)
             {
+                if (OperatingSystem.IsWindows())
+                {
+                    _ = Services.Zapret.ZapretManager.Instance.CheckUpdateAsync();
+                }
                 //Logging.SaveLog("Execute delete expired files");
 
                 FileUtils.DeleteExpiredFiles(Utils.GetBinConfigPath(), DateTime.Now.AddHours(-1), "Test");

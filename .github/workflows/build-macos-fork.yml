@@ -1,0 +1,70 @@
+name: macOS fork release build
+
+on:
+  push:
+    branches:
+      - release/macos-8.0.6-mcp
+    paths:
+      - '.github/workflows/build-macos-fork.yml'
+      - 'scripts/package-osx.sh'
+      - 'v2rayN/**'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            package_arch: macos-arm64
+          - arch: x64
+            package_arch: macos-64
+    env:
+      RID: osx-${{ matrix.arch }}
+      PACKAGE_ARCH: ${{ matrix.package_arch }}
+      PACKAGE_VERSION: '8.0.6'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish desktop and MCP server
+        shell: bash
+        run: |
+          output="publish-$PACKAGE_ARCH"
+          dotnet publish v2rayN/AmazTool/AmazTool.csproj -c Release -r "$RID" --self-contained true -p:PublishTrimmed=true -o "$output"
+          dotnet publish v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj -c Release -r "$RID" --self-contained true -o "$output"
+          dotnet publish v2rayN/v2rayN.Mcp/v2rayN.Mcp.csproj -c Release -r "$RID" --self-contained true -o "$output/mcp"
+          find "$output" -name '*.pdb' -delete
+
+      - name: Package and verify disk image
+        shell: bash
+        run: |
+          brew install create-dmg
+          bash -e scripts/package-osx.sh "$PACKAGE_ARCH" "publish-$PACKAGE_ARCH" "$PACKAGE_VERSION"
+          app="v2rayN-Package-$PACKAGE_ARCH/v2rayN.app/Contents"
+          plutil -lint "$app/Info.plist"
+          test -x "$app/MacOS/v2rayN"
+          test -x "$app/MacOS/mcp/v2rayN.Mcp"
+          expected_arch="${RID#osx-}"
+          if [[ "$expected_arch" == x64 ]]; then expected_arch=x86_64; fi
+          lipo -verify_arch "$expected_arch" "$app/MacOS/v2rayN"
+          lipo -verify_arch "$expected_arch" "$app/MacOS/mcp/v2rayN.Mcp"
+          hdiutil verify "v2rayN-$PACKAGE_ARCH.dmg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: v2rayN-${{ matrix.package_arch }}-dmg
+          path: v2rayN-${{ matrix.package_arch }}.dmg
+          if-no-files-found: error
+          compression-level: 0

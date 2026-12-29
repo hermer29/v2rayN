@@ -195,6 +195,7 @@
                                     x:Name="menuOptionSetting"
                                     Height="{StaticResource MenuItemHeight}"
                                     Header="{x:Static resx:ResUI.menuOptionSetting}" />
+                                <MenuItem Header="Настройки Zapret" Height="{StaticResource MenuItemHeight}" Click="OpenZapretSettings" />
                                 <MenuItem
                                     x:Name="menuRoutingSetting"
                                     Height="{StaticResource MenuItemHeight}"
@@ -304,6 +305,7 @@
                         </Menu>
                         <Separator />
                         <Menu Margin="0,1" Style="{StaticResource ToolbarMenu}">
+                            <MenuItem x:Name="menuToggleVpn" Padding="{StaticResource MarginLeftRight8}" />
                             <MenuItem
                                 x:Name="menuClose"
                                 Padding="{StaticResource MarginLeftRight8}"

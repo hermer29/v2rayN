@@ -7,6 +7,7 @@ public class Config
     public string PreIndexId { get; set; }
     public string IndexId { get; set; }
     public string SubIndexId { get; set; }
+    public bool VpnEnabled { get; set; } = true;
 
     #endregion property
 

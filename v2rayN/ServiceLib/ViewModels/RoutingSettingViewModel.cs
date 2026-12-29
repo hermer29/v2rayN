@@ -111,6 +111,7 @@ public partial class RoutingSettingViewModel : MyReactiveObject
             var it = new RoutingItemModel()
             {
                 IsActive = item.IsActive,
+                Enabled = item.Enabled,
                 RuleNum = item.RuleNum,
                 Id = item.Id,
                 Remarks = item.Remarks,

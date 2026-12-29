@@ -94,6 +94,8 @@ public sealed class SQLiteHelper
         return await _dbAsync.ExecuteAsync(sql, args);
     }
 
+    internal Task RunInTransactionAsync(Action<SQLiteConnection> action) => _dbAsync.RunInTransactionAsync(action);
+
     public async Task<List<T>> QueryAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string sql, params object[] args) where T : new()
     {
         return await _dbAsync.QueryAsync<T>(sql, args);

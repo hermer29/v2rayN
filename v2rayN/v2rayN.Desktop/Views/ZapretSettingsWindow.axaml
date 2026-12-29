@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ServiceLib.ViewModels"
+        x:Class="v2rayN.Desktop.Views.ZapretSettingsWindow"
+        x:DataType="vm:ZapretSettingsViewModel"
+        Title="Настройки Zapret" Width="870" Height="525" MinWidth="650" MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock VerticalAlignment="Center" Text="{Binding PackageSummary}" />
+            <Button Grid.Column="1" Content="{Binding PackageAction}" Command="{Binding InstallPackageCmd}" />
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="260,*" ColumnSpacing="18">
+            <StackPanel Spacing="8">
+                <CheckBox Content="Управлять Zapret из v2rayN" IsChecked="{Binding Enabled}" />
+                <TextBlock Text="Пресет" />
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" />
+                <TextBlock Text="Game mode" />
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding GameModes}" SelectedItem="{Binding GameMode}" />
+                <TextBlock Text="YouTube WS" />
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding YoutubeWsModes}" SelectedItem="{Binding YoutubeWsMode}" />
+                <TextBlock Text="Защищённые IP и CIDR (по одному на строку)" TextWrapping="Wrap" />
+                <TextBox Text="{Binding ProtectedNetworks}" AcceptsReturn="True" Height="102" />
+            </StackPanel>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
+                <ComboBox HorizontalAlignment="Stretch" PlaceholderText="Выбрать файл списка"
+                          ItemsSource="{Binding Lists}" SelectedItem="{Binding SelectedList}" />
+                <TextBox Grid.Row="1" Text="{Binding ListContent}" AcceptsReturn="True" FontFamily="monospace"
+                         TextWrapping="NoWrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            </Grid>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Применить" Command="{Binding SaveCmd}" />
+        </Grid>
+    </Grid>
+</Window>

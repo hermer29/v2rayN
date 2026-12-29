@@ -114,6 +114,11 @@
                             Width="40"
                             Binding="{Binding IsActive}"
                             IsReadOnly="True" />
+                        <DataGridCheckBoxColumn
+                            Width="Auto"
+                            Binding="{Binding Enabled}"
+                            Header="{x:Static resx:ResUI.LvEnabled}"
+                            IsReadOnly="True" />
                         <DataGridTextColumn
                             Width="*"
                             Binding="{Binding Remarks}"

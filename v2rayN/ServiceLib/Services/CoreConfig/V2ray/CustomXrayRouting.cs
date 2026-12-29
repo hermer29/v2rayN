@@ -54,7 +54,8 @@ internal static partial class CustomXrayRouting
         var blockTag = FindProtocolTag("blackhole", Global.BlockTag);
         var compiledRules = new List<JsonObject>();
 
-        foreach (var item in JsonUtils.Deserialize<List<RulesItem>>(preset.RuleSet) ?? [])
+        var userRules = JsonUtils.Deserialize<List<RulesItem>>(preset.RuleSet) ?? [];
+        foreach (var item in userRules)
         {
             if (!item.Enabled || item.RuleType == ERuleType.DNS)
             {
@@ -90,7 +91,7 @@ internal static partial class CustomXrayRouting
             ruleJson["type"] = "field";
             compiledRules.Add(ruleJson);
         }
-        if (compiledRules.Count == 0)
+        if (compiledRules.Count == 0 && userRules.Any(rule => rule.Enabled && rule.RuleType != ERuleType.DNS))
         {
             return new(false, ResUI.CustomRoutingNoRules);
         }

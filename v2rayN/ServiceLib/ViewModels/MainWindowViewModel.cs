@@ -1,3 +1,7 @@
+using System.Globalization;
+using ServiceLib.Services.Mcp;
+using ServiceLib.Services.Zapret;
+
 namespace ServiceLib.ViewModels;
 
 public partial class MainWindowViewModel : MyReactiveObject
@@ -17,6 +21,8 @@ public partial class MainWindowViewModel : MyReactiveObject
     public BackupAndRestoreViewModel BackupAndRestoreViewModel { get; } = new();
     public SubscriptionWorkflowViewModel SubscriptionWorkflowViewModel { get; }
     public StatusBarViewModel StatusBarViewModel { get; } = StatusBarViewModel.Instance;
+    public ReactiveCommand<RxVoid, RxVoid> ToggleVpnCmd { get; }
+    [Reactive] public partial string ToggleVpnLabel { get; set; }
 
     #region Menu
 
@@ -247,6 +253,8 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             await Reload();
         });
+        ToggleVpnLabel = VpnActionLabel();
+        ToggleVpnCmd = ReactiveCommand.CreateFromTask(ToggleVpnAsync);
 
         RegionalPresetDefaultCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -352,7 +360,76 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         await RefreshServersDispatcherAsync();
 
+        AppEvents.AppExitRequested.AsObservable().Subscribe(_ => _stopZapretRetries.Cancel());
         await Reload();
+        if (McpDesktopProtocol.GetPipeName() is { } pipeName)
+        {
+            var stopping = new CancellationTokenSource();
+            int GetSocksPort() => AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+            var tunTrial = new McpTunTrial(_config, () => ReloadCore(wait: true), ConfigTextHandler.SaveConfigWithUpdate,
+                async cancellationToken =>
+                {
+                    var result = await McpConnectivityProbe.CheckAsync(GetSocksPort(), cancellationToken);
+                    return result.SystemPath.Reached && result.SocksPath.Reached;
+                }, GetSocksPort);
+            _mcpTunTrial = tunTrial;
+            var zapretTrial = new McpZapretTrial(ApplyZapretSerialAsync,
+                async cancellationToken =>
+                {
+                    var result = await McpConnectivityProbe.CheckAsync(GetSocksPort(), cancellationToken);
+                    return result.SystemPath.Reached && (!_config.VpnEnabled || result.SocksPath.Reached);
+                }, ZapretManager.Instance);
+            _mcpZapretTrial = zapretTrial;
+            var routingTrial = new McpRoutingTrial(_config, () => ReloadCore(wait: true),
+                async cancellationToken =>
+                {
+                    var result = await McpConnectivityProbe.CheckAsync(GetSocksPort(), cancellationToken);
+                    return result.SystemPath.Reached && result.SocksPath.Reached;
+                }, () => RxSchedulers.MainThreadScheduler.Schedule(async () => await StatusBarViewModel.RefreshRoutingsMenu()));
+            _mcpRoutingTrial = routingTrial;
+            AppEvents.AppExitRequested.AsObservable().Subscribe(_ =>
+            {
+                stopping.Cancel();
+                tunTrial.Stop();
+                zapretTrial.Stop();
+                routingTrial.Stop();
+            });
+            _ = Task.Run(() => McpDesktopBridge.ListenAsync(pipeName, async request =>
+            {
+                var readsOnly = request.Operation is "status" or "zapret_status" or "zapret_list" or "routing_list";
+                if (!readsOnly)
+                {
+                    await _zapretEditGate.WaitAsync(stopping.Token);
+                }
+                try
+                {
+                    if (request.Operation == "begin_proxy_domains")
+                    {
+                        return new McpDesktopReply("invalid_request", "Use begin_routing_edit to edit rules visible in Desktop.");
+                    }
+                    if (request.Operation == "begin" && (!_config.VpnEnabled || zapretTrial.HasPendingChange || routingTrial.HasPendingChange)
+                        || request.Operation == "zapret_begin" && (tunTrial.HasPendingChange || routingTrial.HasPendingChange)
+                        || request.Operation == "routing_begin" && (tunTrial.HasPendingChange || zapretTrial.HasPendingChange))
+                    {
+                        return new McpDesktopReply("busy", "VPN is off or another network change is pending.");
+                    }
+                    if (request.Operation.StartsWith("routing_", StringComparison.Ordinal))
+                    {
+                        return await routingTrial.ExecuteAsync(request);
+                    }
+                    return request.Operation.StartsWith("zapret_", StringComparison.Ordinal)
+                        ? await zapretTrial.ExecuteAsync(request)
+                        : await tunTrial.ExecuteAsync(request);
+                }
+                finally
+                {
+                    if (!readsOnly)
+                    {
+                        _zapretEditGate.Release();
+                    }
+                }
+            }, stopping.Token));
+        }
     }
 
     #endregion Init
@@ -683,25 +760,270 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private bool _hasNextReloadJob = false;
     private readonly SemaphoreSlim _reloadSemaphore = new(1, 1);
+    private readonly SemaphoreSlim _zapretEditGate = new(1, 1);
+    private readonly CancellationTokenSource _stopZapretRetries = new();
+    private int _zapretRetryScheduled;
+    private McpTunTrial? _mcpTunTrial;
+    private McpRoutingTrial? _mcpRoutingTrial;
+    private bool McpChangePending => _mcpTunTrial?.HasPendingChange == true
+        || _mcpZapretTrial?.HasPendingChange == true || _mcpRoutingTrial?.HasPendingChange == true;
+    private McpZapretTrial? _mcpZapretTrial;
 
-    public async Task Reload()
+    private string VpnActionLabel() => _config.VpnEnabled
+        ? (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "Выключить VPN" : "Turn VPN off")
+        : (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "Включить VPN" : "Turn VPN on");
+
+    private async Task ToggleVpnAsync()
+    {
+        if (McpChangePending)
+        {
+            NoticeManager.Instance.Enqueue("Confirm or roll back the pending MCP change first.");
+            return;
+        }
+
+        var old = _config.VpnEnabled;
+        _config.VpnEnabled = !old;
+        try
+        {
+            if (await ReloadCore(wait: true) && await ConfigTextHandler.SaveConfig() == 0)
+            {
+                ToggleVpnLabel = VpnActionLabel();
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Toggle VPN", ex);
+        }
+
+        _config.VpnEnabled = old;
+        try
+        {
+            await ReloadCore(wait: true);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Restore VPN mode", ex);
+            NoticeManager.Instance.Enqueue("Could not restore the previous VPN mode. See the v2rayN log.");
+        }
+    }
+
+    public async Task<ZapretSettingsViewModel> CreateZapretEditorAsync() =>
+        new(await ZapretManager.Instance.ReadSettingsAsync(), settings => ChangeZapretFromUiAsync(settings),
+            () => ChangeZapretFromUiAsync(null));
+
+    private async Task<(ZapretSettings Settings, ZapretStatus Status)> ChangeZapretFromUiAsync(ZapretSettings? draft)
+    {
+        var manager = ZapretManager.Instance;
+        await _zapretEditGate.WaitAsync();
+        try
+        {
+            var previous = await manager.ReadSettingsAsync();
+            if (McpChangePending)
+            {
+                return (previous, manager.Status with { Message = "Confirm or roll back the pending MCP change first." });
+            }
+
+            var candidate = draft ?? previous;
+            candidate = candidate with { PackageId = previous.PackageId, BundlePath = previous.BundlePath };
+            if (draft == null || candidate.Enabled && candidate.BundlePath.Length == 0)
+            {
+                candidate = await manager.PrepareLatestPackageAsync(candidate);
+                if (draft == null && previous.PackageId == candidate.PackageId && previous.BundlePath == candidate.BundlePath)
+                {
+                    return (previous, manager.Status with { Message = "The managed Zapret package is already current." });
+                }
+            }
+
+            await _reloadSemaphore.WaitAsync();
+            try
+            {
+                var changeRuntime = candidate.Enabled || previous.Enabled;
+                if (changeRuntime)
+                {
+                    var status = await ApplyZapretAsync(candidate);
+                    if (candidate.Enabled && !status.Running)
+                    {
+                        await ApplyZapretAsync(previous);
+                        return (previous, status);
+                    }
+                }
+
+                try
+                {
+                    await manager.SaveSettingsAsync(candidate);
+                }
+                catch
+                {
+                    if (changeRuntime)
+                    {
+                        await ApplyZapretAsync(previous);
+                    }
+                    throw;
+                }
+                return (candidate, manager.Status with
+                {
+                    Message = draft == null ? "The managed Zapret package is installed." : manager.Status.Message,
+                });
+            }
+            finally
+            {
+                _reloadSemaphore.Release();
+                if (_hasNextReloadJob)
+                {
+                    _hasNextReloadJob = false;
+                    await Reload();
+                }
+            }
+        }
+        finally
+        {
+            _zapretEditGate.Release();
+        }
+    }
+
+    private async Task<ZapretStatus> ApplyZapretSerialAsync(ZapretSettings settings)
+    {
+        await _reloadSemaphore.WaitAsync();
+        try
+        {
+            return await ApplyZapretAsync(settings);
+        }
+        finally
+        {
+            _reloadSemaphore.Release();
+            if (_hasNextReloadJob)
+            {
+                _hasNextReloadJob = false;
+                await Reload();
+            }
+        }
+    }
+
+    private Task<ZapretStatus> ApplyZapretAsync(ZapretSettings settings) =>
+        ZapretManager.Instance.ApplyAsync(settings, _config.VpnEnabled,
+            (_mcpTunTrial?.GetRuntimeConfig() ?? _config).TunModeItem.RouteExcludeAddress ?? []);
+
+    private async Task RestartZapretAsync()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        try
+        {
+            var manager = ZapretManager.Instance;
+            var settings = _mcpZapretTrial?.Candidate ?? await manager.ReadSettingsAsync();
+            var provision = settings.Enabled && settings.BundlePath.Length == 0;
+            if (provision)
+            {
+                settings = await manager.PrepareLatestPackageAsync(settings);
+            }
+            var status = await ApplyZapretAsync(settings);
+            if (settings.Enabled && !status.Running)
+            {
+                NoticeManager.Instance.Enqueue(status.Message);
+                if (!provision && status.RetryableDnsFailure && Interlocked.Exchange(ref _zapretRetryScheduled, 1) == 0)
+                {
+                    _ = RetryZapretAfterDnsAsync(_stopZapretRetries.Token);
+                }
+            }
+            else if (provision)
+            {
+                try
+                {
+                    await manager.SaveSettingsAsync(settings);
+                }
+                catch
+                {
+                    await manager.StopAsync();
+                    throw;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Reload managed Zapret", ex);
+        }
+    }
+
+    private async Task RetryZapretAfterDnsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 10), cancellationToken);
+                await _zapretEditGate.WaitAsync(cancellationToken);
+                try
+                {
+                    if (McpChangePending)
+                    {
+                        continue;
+                    }
+                    var manager = ZapretManager.Instance;
+                    var settings = await manager.ReadSettingsAsync();
+                    if (!settings.Enabled || !manager.Status.RetryableDnsFailure)
+                    {
+                        return;
+                    }
+                    var status = await ApplyZapretSerialAsync(settings);
+                    if (!status.RetryableDnsFailure)
+                    {
+                        return;
+                    }
+                }
+                finally
+                {
+                    _zapretEditGate.Release();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Retry managed Zapret after DNS startup", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _zapretRetryScheduled, 0);
+        }
+    }
+
+    public async Task Reload() => await ReloadCore(wait: false);
+
+    private async Task<bool> ReloadCore(bool wait)
     {
         //If there are unfinished reload job, marked with next job.
-        if (!await _reloadSemaphore.WaitAsync(0))
+        if (!await _reloadSemaphore.WaitAsync(wait ? Timeout.Infinite : 0))
         {
             _hasNextReloadJob = true;
-            return;
+            return false;
         }
 
         if (DesignMode)
         {
             _reloadSemaphore.Release();
-            return;
+            return false;
         }
 
         try
         {
             SetReloadEnabled(false);
+            if (!_config.VpnEnabled)
+            {
+                await CoreManager.Instance.CoreStop();
+                if (CoreManager.Instance.HasRunningCore || !await SysProxyHandler.UpdateSysProxy(_config, forceDisable: true))
+                {
+                    NoticeManager.Instance.Enqueue("Could not switch v2rayN to direct mode.");
+                    return false;
+                }
+                await RestartZapretAsync();
+                ReloadResult(false);
+                return true;
+            }
 
             RxSchedulers.MainThreadScheduler.Schedule(() =>
             {
@@ -714,20 +1036,33 @@ public partial class MainWindowViewModel : MyReactiveObject
             if (profileItem == null)
             {
                 NoticeManager.Instance.Enqueue(ResUI.CheckServerSettings);
-                return;
+                return false;
             }
-            var allResult = await CoreConfigContextBuilder.BuildAll(_config, profileItem);
-            if (NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult) && !allResult.Success)
+            var runtimeConfig = _mcpTunTrial?.GetRuntimeConfig() ?? _config;
+            var (candidateConfig, candidateRouting) = _mcpRoutingTrial?.GetRuntimeContext(runtimeConfig) ?? (runtimeConfig, null);
+            var allResult = await CoreConfigContextBuilder.BuildAll(candidateConfig, profileItem, candidateRouting);
+            var notified = NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult);
+            if (!allResult.Success && (wait || notified))
             {
-                return;
+                return false;
             }
 
-            await Task.Run(async () =>
+            var coreLoaded = await Task.Run(async () =>
             {
-                await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);
-                await SysProxyHandler.UpdateSysProxy(_config, false);
+                if (OperatingSystem.IsWindows())
+                {
+                    await ZapretManager.Instance.StopAsync();
+                }
+                var loaded = await CoreManager.Instance.LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context,
+                    requireCustomRouting: candidateRouting != null);
+                var proxyUpdated = await SysProxyHandler.UpdateSysProxy(_config, false);
                 await Task.Delay(1000);
+                return loaded && proxyUpdated;
             });
+            if (coreLoaded)
+            {
+                await RestartZapretAsync();
+            }
             RxSchedulers.MainThreadScheduler.Schedule(async () =>
             {
                 var result = await StatusBarViewModel.TestServerAvailability();
@@ -760,6 +1095,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             }
 
             ReloadResult(showClashUI);
+            return coreLoaded;
         }
         finally
         {
@@ -789,11 +1125,6 @@ public partial class MainWindowViewModel : MyReactiveObject
     private void SetReloadEnabled(bool enabled)
     {
         RxSchedulers.MainThreadScheduler.Schedule(() => BlReloadEnabled = enabled);
-    }
-
-    private async Task LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
-    {
-        await CoreManager.Instance.LoadCore(mainContext, preContext);
     }
 
     #endregion core job

@@ -4,6 +4,7 @@ public static class ConfigTextHandler
 {
     private static readonly string _configRes = Global.ConfigFileName;
     private static readonly string _tag = "ConfigTextHandler";
+    private static readonly SemaphoreSlim _saveGate = new(1, 1);
 
     public static Config Config
     {
@@ -234,10 +235,22 @@ public static class ConfigTextHandler
     /// </summary>
     /// <param name="_config">Configuration object to be saved</param>
     /// <returns>0 if successful, -1 if failed</returns>
-    public static async Task<int> SaveConfig()
+    public static Task<int> SaveConfig() => SaveConfigCore(null, null);
+
+    internal static Task<int> SaveConfigWithUpdate(Func<bool> apply, Action undo) => SaveConfigCore(apply, undo);
+
+    private static async Task<int> SaveConfigCore(Func<bool>? apply, Action? undo)
     {
+        await _saveGate.WaitAsync().ConfigureAwait(false);
+        var applied = false;
+        var saved = false;
         try
         {
+            if (apply != null && !(applied = apply()))
+            {
+                return -1;
+            }
+
             //save temp file
             var resPath = Utils.GetConfigPath(_configRes);
             var tempPath = $"{resPath}_temp";
@@ -251,11 +264,26 @@ public static class ConfigTextHandler
 
             //rename
             File.Move(tempPath, resPath, true);
+            saved = true;
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
             return -1;
+        }
+        finally
+        {
+            try
+            {
+                if (applied && !saved)
+                {
+                    undo?.Invoke();
+                }
+            }
+            finally
+            {
+                _saveGate.Release();
+            }
         }
 
         return 0;
