@@ -18,7 +18,7 @@ public static class CoreConfigHandler
             result = node.CoreType switch
             {
                 ECoreType.mihomo => await new CoreConfigClashService(config, context.IsTunEnabled).GenerateClientCustomConfig(node, fileName),
-                _ => await GenerateClientCustomConfig(node, fileName)
+                _ => await GenerateClientCustomConfig(node, fileName, context.RunCoreType)
             };
         }
         else if (context.RunCoreType == ECoreType.sing_box)
@@ -33,6 +33,7 @@ public static class CoreConfigHandler
         {
             return result;
         }
+        NormalizeXrayResult(result, context.RunCoreType);
         if (fileName.IsNotEmpty() && result.Data != null)
         {
             await File.WriteAllTextAsync(fileName, result.Data.ToString());
@@ -41,7 +42,7 @@ public static class CoreConfigHandler
         return result;
     }
 
-    private static async Task<RetResult> GenerateClientCustomConfig(ProfileItem node, string? fileName)
+    private static async Task<RetResult> GenerateClientCustomConfig(ProfileItem node, string? fileName, ECoreType coreType)
     {
         var ret = new RetResult();
         try
@@ -70,8 +71,17 @@ public static class CoreConfigHandler
                 ret.Msg = message;
                 return ret;
             }
-            File.Copy(addressFileName, fileName);
-            File.SetAttributes(fileName, FileAttributes.Normal); //Copy will keep the attributes of addressFileName, so we need to add write permissions to fileName just in case of addressFileName is a read-only file.
+            var content = coreType == ECoreType.Xray ? await File.ReadAllTextAsync(addressFileName) : null;
+            var migratedContent = content is null ? null : MigrateLegacyVlessOutbounds(content);
+            if (migratedContent is not null && migratedContent != content)
+            {
+                await File.WriteAllTextAsync(fileName, migratedContent);
+            }
+            else
+            {
+                File.Copy(addressFileName, fileName);
+                File.SetAttributes(fileName, FileAttributes.Normal);
+            }
 
             //check again
             if (!File.Exists(fileName))
@@ -84,7 +94,7 @@ public static class CoreConfigHandler
 
             ret.Msg = string.Format(ResUI.SuccessfulConfiguration, "");
             ret.Success = true;
-            return await Task.FromResult(ret);
+            return ret;
         }
         catch (Exception ex)
         {
@@ -92,6 +102,57 @@ public static class CoreConfigHandler
             ret.Msg = ResUI.FailedGenDefaultConfiguration;
             return ret;
         }
+    }
+
+    private static void NormalizeXrayResult(RetResult result, ECoreType coreType)
+    {
+        if (coreType == ECoreType.Xray && result.Data is string content)
+        {
+            result.Data = MigrateLegacyVlessOutbounds(content);
+        }
+    }
+
+    private static string MigrateLegacyVlessOutbounds(string content)
+    {
+        if (JsonUtils.ParseJson(content) is not JsonObject config || config["outbounds"] is not JsonArray outbounds)
+        {
+            return content;
+        }
+
+        var changed = false;
+        foreach (var outbound in outbounds.OfType<JsonObject>())
+        {
+            if (!string.Equals(outbound["protocol"]?.ToString(), "vless", StringComparison.OrdinalIgnoreCase)
+                || outbound["settings"] is not JsonObject settings
+                || settings["vnext"] is not JsonArray { Count: 1 } servers
+                || servers[0] is not JsonObject server
+                || server["address"] is null || server["port"] is null
+                || server["users"] is not JsonArray { Count: 1 } users
+                || users[0] is not JsonObject user || user["id"] is null)
+            {
+                continue;
+            }
+
+            var flat = (JsonObject)settings.DeepClone();
+            flat.Remove("vnext");
+            // A flat outbound cannot represent multiple endpoints, users, or conflicting fields.
+            var conflict = false;
+            foreach (var (name, value) in server.Where(field => field.Key != "users").Concat(user))
+            {
+                if (flat.TryGetPropertyValue(name, out var existing) && !JsonNode.DeepEquals(existing, value))
+                {
+                    conflict = true;
+                    break;
+                }
+                flat[name] = value?.DeepClone();
+            }
+            if (!conflict)
+            {
+                outbound["settings"] = flat;
+                changed = true;
+            }
+        }
+        return changed ? JsonUtils.Serialize(config) : content;
     }
 
     public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, string fileName, List<ServerTestItem> selecteds, ECoreType coreType)
@@ -125,6 +186,7 @@ public static class CoreConfigHandler
         {
             return result;
         }
+        NormalizeXrayResult(result, coreType);
         await File.WriteAllTextAsync(fileName, result.Data.ToString());
         return result;
     }
@@ -149,6 +211,7 @@ public static class CoreConfigHandler
             return result;
         }
 
+        NormalizeXrayResult(result, context.RunCoreType);
         await File.WriteAllTextAsync(fileName, result.Data.ToString());
         return result;
     }
